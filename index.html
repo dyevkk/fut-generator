@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FUT Card Generator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.0.4/dist/imgly-background-removal.min.js"></script>
+    
+    <style>
+        body { font-family: 'Arial', sans-serif; background-color: #121212; color: white; display: flex; align-items: flex-start; justify-content: center; padding: 20px; gap: 40px; }
+        .controls { background: #1e1e24; padding: 25px; border-radius: 12px; width: 300px; border: 1px solid #333; }
+        .input-row { display: flex; gap: 10px; }
+        input, button { width: 100%; padding: 10px; margin-bottom: 10px; background: #2b2b36; border: 1px solid #444; color: white; border-radius: 5px; box-sizing: border-box; }
+        button { background: #eebb00; color: black; font-weight: bold; cursor: pointer; border: none; margin-top: 15px; }
+        button:hover { background: #d4a600; }
+        canvas { box-shadow: 0 0 30px rgba(0,0,0,0.5); border-radius: 20px; height: 700px; }
+        #status { font-size: 0.9em; margin-bottom: 10px; color: #aaa; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <h2 style="color:#eebb00; margin-top:0;">FUT Card Editor</h2>
+        
+        <div id="status">1. Upload Photo</div>
+        <input type="file" id="upload" accept="image/*">
+        
+        <div class="input-row">
+            <div><label>Rating</label><input type="number" id="rating" value="99" oninput="draw()"></div>
+            <div><label>Position</label><input type="text" id="pos" value="CM" oninput="draw()"></div>
+        </div>
+
+        <label>Name</label>
+        <input type="text" id="name" value="DE BRUYNE" oninput="draw()">
+
+        <div style="margin-top:15px; border-top:1px solid #444; padding-top:10px;">
+            <div class="input-row"><input type="number" id="pac" value="92" oninput="draw()"><input type="number" id="dri" value="98" oninput="draw()"></div>
+            <div class="input-row"><input type="number" id="sho" value="97" oninput="draw()"><input type="number" id="def" value="90" oninput="draw()"></div>
+            <div class="input-row"><input type="number" id="pas" value="99" oninput="draw()"><input type="number" id="phy" value="95" oninput="draw()"></div>
+        </div>
+
+        <button onclick="download()">Download Card</button>
+    </div>
+
+    <canvas id="c" width="550" height="850"></canvas>
+
+    <script>
+        const canvas = document.getElementById('c');
+        const ctx = canvas.getContext('2d');
+        const statusLabel = document.getElementById('status');
+
+        // ASSETS
+        const bg = new Image(); bg.src = 'card_template.png';
+        const flag = new Image(); flag.src = 'india_flag.png';
+        let player = new Image();
+
+        bg.onload = draw;
+        flag.onload = draw;
+
+        // SMART UPLOAD LOGIC
+        document.getElementById('upload').onchange = async (e) => {
+            const file = e.target.files[0];
+            if(!file) return;
+
+            statusLabel.innerText = "⏳ Processing AI (Wait 5s)...";
+            statusLabel.style.color = "#eebb00";
+
+            try {
+                const blob = await imglyRemoveBackground(file, {
+                    publicPath: 'https://cdn.jsdelivr.net/npm/@imgly/background-removal-data@1.0.4/dist/'
+                });
+                player.src = URL.createObjectURL(blob);
+                
+                player.onload = () => {
+                    statusLabel.innerText = "✅ Background Removed!";
+                    statusLabel.style.color = "#4deeea";
+                    draw();
+                };
+
+            } catch (err) {
+                console.error(err);
+                statusLabel.innerText = "⚠️ AI Failed. Using Normal Image.";
+                statusLabel.style.color = "#ff4444";
+                
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    player.src = event.target.result;
+                    player.onload = draw;
+                };
+                reader.readAsDataURL(file);
+            }
+        };
+
+        function draw() {
+            // 1. Draw Background
+            ctx.clearRect(0,0,550,850);
+            if(bg.complete) ctx.drawImage(bg, 0, 0, 550, 850);
+
+            // 2. Draw Player (Smaller & Centered to avoid touching borders)
+            if(player.complete && player.src) {
+                // Size reduced to 380x380, centered at x=85
+                ctx.drawImage(player, 85, 135, 380, 380);
+            }
+
+            // 3. Draw Side Info (Moved Right to X=160)
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#e8e6ac'; 
+
+            // Rating - Moved X to 160
+            ctx.font = 'bold 90px Oswald';
+            ctx.fillText(document.getElementById('rating').value, 160, 190);
+
+            // Position - Moved X to 160
+            ctx.font = '50px Oswald';
+            ctx.fillText(document.getElementById('pos').value.toUpperCase(), 160, 240);
+
+            // Line - Moved start/end X (120 to 200)
+            ctx.beginPath(); ctx.moveTo(120, 255); ctx.lineTo(200, 255);
+            ctx.strokeStyle = '#6a7885'; ctx.lineWidth = 2; ctx.stroke();
+
+            // Flag - Moved X to 125
+            if(flag.complete) ctx.drawImage(flag, 125, 270, 70, 45);
+
+
+            // 4. Name
+            ctx.font = 'bold 65px Oswald';
+            ctx.fillText(document.getElementById('name').value.toUpperCase(), 275, 530);
+
+            // Divider Line
+            ctx.beginPath(); ctx.moveTo(60, 550); ctx.lineTo(490, 550); ctx.stroke();
+
+
+            // 5. Stats
+            ctx.font = 'bold 45px Oswald';
+            ctx.textAlign = 'left';
+            
+            const stats = [
+                document.getElementById('pac').value + " PAC",
+                document.getElementById('sho').value + " SHO",
+                document.getElementById('pas').value + " PAS",
+                document.getElementById('dri').value + " DRI",
+                document.getElementById('def').value + " DEF",
+                document.getElementById('phy').value + " PHY"
+            ];
+
+            const startY = 590; 
+            const gap = 50;    
+            
+            // Left Col
+            ctx.fillText(stats[0], 90, startY);
+            ctx.fillText(stats[1], 90, startY + gap);
+            ctx.fillText(stats[2], 90, startY + gap*2);
+
+            // Right Col
+            ctx.fillText(stats[3], 310, startY);
+            ctx.fillText(stats[4], 310, startY + gap);
+            ctx.fillText(stats[5], 310, startY + gap*2);
+
+            // Vertical Line
+            ctx.beginPath(); ctx.moveTo(275, 560); ctx.lineTo(275, 720); ctx.stroke();
+        }
+
+        function download() {
+            const a = document.createElement('a');
+            a.download = 'my-fut-card.png';
+            a.href = canvas.toDataURL();
+            a.click();
+        }
+    </script>
+</body>
+</html>
